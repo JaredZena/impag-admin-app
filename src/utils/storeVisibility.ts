@@ -9,7 +9,9 @@
 //
 // «Ligar producto» works the same way: GET /storefront/pages/links holds the
 // product the team picked for a page (or "none"), store-pages.json's
-// backend_id is the link the last publish used.
+// backend_id is the link the last publish used. So does «Colección»:
+// GET /storefront/pages/categories holds the collection picked for a page
+// (pages made with «Nueva página» keep theirs on their own row).
 
 import { STORE_BASE_URL } from '@/hooks/useStoreLinks';
 import { apiRequest, ApiError } from '@/utils/api';
@@ -47,6 +49,14 @@ export interface LinkRow {
   updated_at: string | null;
 }
 
+/** A collection picked in the admin for a page. */
+export interface CategoryRow {
+  handle: string;
+  category_slug: string;
+  updated_by?: string | null;
+  updated_at?: string | null;
+}
+
 export interface StorePageView extends StorePage {
   /** The switch: true = on the store (after the next publish). */
   shown: boolean;
@@ -56,7 +66,11 @@ export interface StorePageView extends StorePage {
   productId: number | null;
   /** The picked product differs from the one the store uses today. */
   linkPending: boolean;
-  /** Either of the above: something waits for «Publicar en tienda». */
+  /** The collection the page is in after the next publish. */
+  categorySlug: string;
+  /** The picked collection differs from the one the store uses today. */
+  categoryPending: boolean;
+  /** Any of the above: something waits for «Publicar en tienda». */
   pending: boolean;
   row: VisibilityRow | null;
   linkRow: LinkRow | null;
@@ -93,9 +107,11 @@ export function mergeVisibility(
   pages: readonly StorePage[],
   rows: readonly VisibilityRow[],
   links: readonly LinkRow[] = [],
+  categories: readonly CategoryRow[] = [],
 ): StorePageView[] {
   const byHandle = new Map(rows.map((r) => [r.handle, r]));
   const linkByHandle = new Map(links.map((l) => [l.handle, l]));
+  const categoryByHandle = new Map(categories.map((c) => [c.handle, c.category_slug]));
   return pages.map((p) => {
     const row = byHandle.get(p.handle) ?? null;
     const linkRow = linkByHandle.get(p.handle) ?? null;
@@ -103,7 +119,20 @@ export function mergeVisibility(
     const shownPending = shown === p.hidden;
     const productId = linkRow ? linkRow.product_id : p.backend_id;
     const linkPending = productId !== p.backend_id;
-    return { ...p, shown, shownPending, productId, linkPending, pending: shownPending || linkPending, row, linkRow };
+    const categorySlug = categoryByHandle.get(p.handle) || p.category_slug;
+    const categoryPending = categorySlug !== p.category_slug;
+    return {
+      ...p,
+      shown,
+      shownPending,
+      productId,
+      linkPending,
+      categorySlug,
+      categoryPending,
+      pending: shownPending || linkPending || categoryPending,
+      row,
+      linkRow,
+    };
   });
 }
 
@@ -119,7 +148,7 @@ export function filterPages(
   const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const words = fold(query).split(/\s+/).filter(Boolean);
   return pages.filter((p) => {
-    if (category && p.category_slug !== category) return false;
+    if (category && p.categorySlug !== category) return false;
     if (filter === 'shown' && !p.shown) return false;
     if (filter === 'hidden' && p.shown) return false;
     if (filter === 'unlinked' && p.productId !== null) return false;
@@ -166,6 +195,23 @@ export const saveLink = async (handle: string, productId: number | null): Promis
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) throw new Error('Ese producto ya no está activo en el sistema.');
     if (err instanceof ApiError && err.status === 422) throw new Error('No se pudo guardar: la página no es válida.');
+    throw err instanceof Error ? err : new Error('No se pudo guardar.');
+  }
+};
+
+export const fetchCategoryRows = async (): Promise<CategoryRow[]> => {
+  const data = await apiRequest('/storefront/pages/categories');
+  return Array.isArray(data?.pages) ? (data.pages as CategoryRow[]) : [];
+};
+
+export const saveCategory = async (handle: string, categorySlug: string): Promise<CategoryRow> => {
+  try {
+    return await apiRequest('/storefront/pages/category', {
+      method: 'PUT',
+      body: JSON.stringify({ handle, category_slug: categorySlug }),
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422) throw new Error('No se pudo guardar: la página o la colección no es válida.');
     throw err instanceof Error ? err : new Error('No se pudo guardar.');
   }
 };

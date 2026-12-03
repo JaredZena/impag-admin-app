@@ -2,7 +2,8 @@
 // «Mostrar en la tienda» switch. Switching saves at once (impag-quot
 // storefront_page_visibility); the store changes on the next «Publicar en
 // tienda» (or the daily 7 am publish). «Ligar producto» picks the product that
-// prices each page the same way (storefront_page_link), and «Nueva página»
+// prices each page the same way (storefront_page_link), «Colección» moves a
+// page to another collection (storefront_page_category), and «Nueva página»
 // makes a page from a product (storefront_new_page). See
 // src/utils/storeVisibility.ts and src/utils/storeNewPage.ts.
 
@@ -19,13 +20,16 @@ import NewPageDialog from '@/components/store/NewPageDialog';
 import { STORE_BASE_URL } from '@/hooks/useStoreLinks';
 import { createNewPage, deleteNewPage, fetchNewPageRows, type NewPageRow } from '@/utils/storeNewPage';
 import {
+  fetchCategoryRows,
   fetchLinkRows,
   fetchStorePages,
   fetchVisibilityRows,
   filterPages,
   mergeVisibility,
+  saveCategory,
   saveLink,
   saveVisibility,
+  type CategoryRow,
   type LinkRow,
   type ProductOption,
   type StorePage,
@@ -60,6 +64,7 @@ const StoreVisibilityPage: React.FC = () => {
   const [pages, setPages] = useState<StorePage[] | null>(null);
   const [rows, setRows] = useState<VisibilityRow[]>([]);
   const [links, setLinks] = useState<LinkRow[]>([]);
+  const [categoryRows, setCategoryRows] = useState<CategoryRow[]>([]);
   const [linking, setLinking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<Set<string>>(new Set());
@@ -76,17 +81,19 @@ const StoreVisibilityPage: React.FC = () => {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [p, r, l, n] = await Promise.all([
+      const [p, r, l, n, c] = await Promise.all([
         fetchStorePages(),
         fetchVisibilityRows(),
         fetchLinkRows(),
-        // A failed list of new pages must not hide the store's pages.
+        // A failed list of new pages or collections must not hide the store's pages.
         fetchNewPageRows().catch(() => [] as NewPageRow[]),
+        fetchCategoryRows().catch(() => [] as CategoryRow[]),
       ]);
       setPages(p);
       setRows(r);
       setLinks(l);
       setNewRows(n);
+      setCategoryRows(c);
     } catch (err) {
       setError((err instanceof Error && err.message) || 'No se pudo cargar la tienda.');
     }
@@ -96,7 +103,12 @@ const StoreVisibilityPage: React.FC = () => {
     load();
   }, [load]);
 
-  const views = useMemo(() => mergeVisibility(pages ?? [], rows, links), [pages, rows, links]);
+  // A page made with «Nueva página» keeps its collection on its own row.
+  const picks = useMemo(
+    () => [...newRows.map((r) => ({ handle: r.handle, category_slug: r.category_slug })), ...categoryRows],
+    [newRows, categoryRows],
+  );
+  const views = useMemo(() => mergeVisibility(pages ?? [], rows, links, picks), [pages, rows, links, picks]);
   const newRowByHandle = useMemo(() => new Map(newRows.map((r) => [r.handle, r])), [newRows]);
   // Rows the store doesn't have yet: they appear on the next publish.
   const waitingNew = useMemo(() => {
@@ -251,6 +263,41 @@ const StoreVisibilityPage: React.FC = () => {
     }
   };
 
+  const move = async (page: StorePageView, slug: string) => {
+    if (slug === page.categorySlug) return;
+    setSaving((s) => new Set(s).add(page.handle));
+    try {
+      const saved = await saveCategory(page.handle, slug);
+      if (newRowByHandle.has(page.handle)) {
+        setNewRows((current) => current.map((r) => (r.handle === page.handle ? { ...r, category_slug: saved.category_slug } : r)));
+      } else {
+        setCategoryRows((current) => [...current.filter((c) => c.handle !== saved.handle), saved]);
+      }
+      const name = categoryName.get(slug) ?? slug;
+      addNotification({
+        type: 'success',
+        title: 'Colección cambiada',
+        message:
+          slug === page.category_slug
+            ? `«${page.title}» se queda en «${name}».`
+            : `«${page.title}» pasa a «${name}» al pulsar «Publicar en tienda».`,
+        duration: 6000,
+      });
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: 'No se guardó el cambio',
+        message: (err instanceof Error && err.message) || 'Intenta de nuevo.',
+      });
+    } finally {
+      setSaving((s) => {
+        const next = new Set(s);
+        next.delete(page.handle);
+        return next;
+      });
+    }
+  };
+
   return (
     <div className="w-full min-h-screen bg-gradient-to-br from-emerald-50 via-green-50 to-teal-50">
       <div className="container mx-auto max-w-5xl px-3 sm:px-4 md:px-6 pt-20 pb-8">
@@ -260,9 +307,9 @@ const StoreVisibilityPage: React.FC = () => {
               Tienda en línea
             </h1>
             <p className="text-sm sm:text-base text-gray-600">
-              Prende o apaga cada página de todoparaelcampo.com.mx, liga cada una al producto que le da su precio o crea
-              una página nueva desde un producto. Una página apagada sale de la tienda, del buscador y de Google; los
-              cambios se ven al pulsar «Publicar en tienda».
+              Prende o apaga cada página de todoparaelcampo.com.mx, cámbiala de colección, liga cada una al producto que
+              le da su precio o crea una página nueva desde un producto. Una página apagada sale de la tienda, del buscador
+              y de Google; los cambios se ven al pulsar «Publicar en tienda».
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
@@ -376,6 +423,8 @@ const StoreVisibilityPage: React.FC = () => {
                 saving={saving.has(p.handle)}
                 onToggle={() => toggle(p)}
                 onLink={() => setLinking(p.handle)}
+                categories={categories}
+                onMove={(slug) => move(p, slug)}
                 adminRow={newRowByHandle.get(p.handle) ?? null}
                 onRemove={() => removeNew(p.handle, p.title, true)}
                 onKeep={() => keepAdminPage(p)}
@@ -415,11 +464,15 @@ function PageRow({
   adminRow,
   onRemove,
   onKeep,
+  categories,
+  onMove,
 }: {
   page: StorePageView;
   saving: boolean;
   onToggle: () => void;
   onLink: () => void;
+  categories: readonly [string, string][];
+  onMove: (slug: string) => void;
   adminRow: NewPageRow | null;
   onRemove: () => void;
   onKeep: () => void;
@@ -436,7 +489,23 @@ function PageRow({
       <div className="min-w-0 flex-1">
         <p className={`truncate text-sm font-medium ${page.shown ? 'text-gray-900' : 'text-gray-500 line-through'}`}>{page.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-          <span>{page.category}</span>
+          <select
+            value={page.categorySlug}
+            onChange={(e) => onMove(e.target.value)}
+            disabled={saving}
+            aria-label={`Colección: ${page.title}`}
+            title="Colección de la tienda donde aparece esta página"
+            className="max-w-[14rem] truncate rounded border border-gray-200 bg-white py-0.5 pl-1.5 pr-6 text-xs text-gray-700 hover:border-gray-300 disabled:opacity-50"
+          >
+            {!categories.some(([slug]) => slug === page.categorySlug) && (
+              <option value={page.categorySlug}>{page.category || page.categorySlug || 'Sin colección'}</option>
+            )}
+            {categories.map(([slug, name]) => (
+              <option key={slug} value={slug}>
+                {name}
+              </option>
+            ))}
+          </select>
           <span className={`rounded px-1.5 py-0.5 ${state.className}`}>{state.text}</span>
           {page.productId ? (
             <>
@@ -516,6 +585,11 @@ function PageRow({
         {page.shownPending && (
           <p className="mt-1 text-xs font-medium text-amber-700">
             {page.shown ? 'Vuelve a la tienda al publicar' : 'Sale de la tienda al publicar'}
+          </p>
+        )}
+        {page.categoryPending && (
+          <p className="mt-1 text-xs font-medium text-amber-700">
+            Pasa a «{categories.find(([slug]) => slug === page.categorySlug)?.[1] ?? page.categorySlug}» al publicar
           </p>
         )}
         {page.linkPending && (

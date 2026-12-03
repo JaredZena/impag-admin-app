@@ -120,3 +120,38 @@ describe('«Ligar producto»', () => {
     expect(searchSeed('')).toBe('');
   });
 });
+
+describe('«Colección»', () => {
+  const pick = (handle: string, category_slug: string) => ({ handle, category_slug, updated_by: 'h@x', updated_at: null });
+
+  it('the picked collection wins over the published one and waits for the publish', () => {
+    const views = mergeVisibility(
+      [
+        page('hule', { category: 'Geotanques', category_slug: 'geotanques' }),
+        page('malla', { category: 'Invernaderos', category_slug: 'invernaderos' }),
+        page('calefactor'),
+      ],
+      [],
+      [],
+      [pick('hule', 'invernaderos'), pick('malla', 'invernaderos'), pick('no-existe', 'invernaderos')],
+    );
+    const by = Object.fromEntries(views.map((v) => [v.handle, v]));
+    expect([by.hule.categorySlug, by.hule.categoryPending, by.hule.pending]).toEqual(['invernaderos', true, true]);
+    // Picked back to where the store already has it: nothing waits.
+    expect([by.malla.categorySlug, by.malla.categoryPending, by.malla.pending]).toEqual(['invernaderos', false, false]);
+    expect([by.calefactor.categorySlug, by.calefactor.categoryPending]).toEqual(['climatizacion-agricola', false]);
+    expect(views).toHaveLength(3);
+  });
+
+  it('the category filter and «Por publicar» follow the picked collection', () => {
+    const views = mergeVisibility(
+      [page('hule', { category_slug: 'geotanques' }), page('geomembrana', { category_slug: 'geotanques' })],
+      [],
+      [],
+      [pick('hule', 'invernaderos')],
+    );
+    expect(filterPages(views, '', 'all', 'invernaderos').map((p) => p.handle)).toEqual(['hule']);
+    expect(filterPages(views, '', 'all', 'geotanques').map((p) => p.handle)).toEqual(['geomembrana']);
+    expect(filterPages(views, '', 'pending', '').map((p) => p.handle)).toEqual(['hule']);
+  });
+});
