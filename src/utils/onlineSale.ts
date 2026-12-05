@@ -131,7 +131,14 @@ export const notVerifiedLabel = (pricing?: SalePricing | null): string => {
   }
   if (price != null && price > 0 && price < floor * FLOOR_SLACK) {
     const margin = pricing?.margin;
-    const pct = margin != null && margin > 0 && margin < 1 ? ` + ${Math.round(margin * 100)}% de margen` : ' + margen';
+    const marginKnown = margin != null && margin >= 0 && margin < 1;
+    const pct = marginKnown && margin > 0 ? ` + ${Math.round(margin * 100)}% de margen` : ' + margen';
+    // Under cost itself, lowering the margin can never unblock it — only the
+    // price (or a wrong cost) can. Cost = floor × (1 − margin).
+    const cost = marginKnown ? Math.round(floor * (1 - margin) * 100) / 100 : null;
+    if (cost != null && price < cost) {
+      return `el precio ${money(price)} está abajo del costo ${money(cost)}; sube el precio a por lo menos ${money(floor)} (costo${pct}) o corrige el costo si está mal`;
+    }
     return `el precio ${money(price)} está abajo del mínimo ${money(floor)} (costo${pct}); sube el precio o baja el Margen por defecto`;
   }
   return 'el precio ya pasa el mínimo; pulsa Publicar (si sigue igual después de publicar, avísale a Jared)';

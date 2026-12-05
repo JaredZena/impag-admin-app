@@ -196,6 +196,13 @@ describe('notVerifiedLabel', () => {
     );
   });
 
+  test('price under cost itself says so and only asks to raise the price', () => {
+    // #979 kit solar 1000 W on 12-04: $22,241.38 vs cost $22,787.14, floor $26,808.40 at 15%
+    expect(notVerifiedLabel({ price: 22241.38, floor: 26808.4, margin: 0.15 })).toBe(
+      'el precio $22,241.38 está abajo del costo $22,787.14; sube el precio a por lo menos $26,808.40 (costo + 15% de margen) o corrige el costo si está mal',
+    );
+  });
+
   test('no margin known still gives the minimum', () => {
     expect(notVerifiedLabel({ price: 100, floor: 200, margin: null })).toContain('mínimo $200.00 (costo + margen)');
   });
