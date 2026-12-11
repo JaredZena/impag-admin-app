@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { reportClientError } from '@/utils/activity/recorder';
 
 interface Notification {
   id: string;
@@ -30,6 +31,15 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
   const addNotification = useCallback((notification: Omit<Notification, 'id'>) => {
+    if (notification.type === 'error' || notification.type === 'warning') {
+      // «Actividad»: what the person was told went wrong (deduped against the
+      // API error that usually caused it).
+      reportClientError({
+        kind: 'toast',
+        message: notification.message || notification.title,
+        detail: { type: notification.type, title: notification.title },
+      });
+    }
     const id = Math.random().toString(36).substr(2, 9);
     const newNotification: Notification = {
       ...notification,

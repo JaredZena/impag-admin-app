@@ -28,6 +28,9 @@ import SessionExpiredDialog from './components/auth/SessionExpiredDialog';
 import { NotificationProvider, useNotifications } from './components/ui/notification';
 import { setSessionExpirationHandler } from './utils/api';
 import ScreenErrorBoundary from './components/ui/ScreenErrorBoundary';
+import ActivityRoute from './components/activity/ActivityRoute';
+import ActivityNotice from './components/activity/ActivityNotice';
+import { setActivityPaused, startActivity, stopActivity } from './utils/activity/recorder';
 
 // Heavy or rarely used pages load on demand so phones download less on first open.
 const ProductBalancePage = lazy(() => import('./components/product/ProductBalancePage'));
@@ -52,11 +55,27 @@ const AgroPage = lazy(() => import('./components/campo/AgroPage'));
 const AgroDetailPage = lazy(() => import('./components/campo/AgroDetailPage'));
 const AIUsagePage = lazy(() => import('./components/campo/AIUsagePage'));
 const StoreVisibilityPage = lazy(() => import('./components/store/StoreVisibilityPage'));
+// «Actividad» (sólo Jared): errores, cambios y grabaciones de sesión.
+const ActividadPage = lazy(() => import('./components/activity/ActividadPage'));
+const ActividadSessionPage = lazy(() => import('./components/activity/ActividadSessionPage'));
 
 const AppContent: React.FC = () => {
-  const { sessionExpired, forceReauthenticate, clearSessionExpired, reauthenticate } = useAuth();
+  const { user, isLoading, sessionExpired, forceReauthenticate, clearSessionExpired, reauthenticate } = useAuth();
   const { addNotification } = useNotifications();
   const location = useLocation();
+
+  // «Actividad»: record while someone is signed in (src/utils/activity/recorder.ts).
+  // Wait for the stored login to be restored: stopping on that first null
+  // render would start a new recording on every reload.
+  useEffect(() => {
+    if (isLoading) return;
+    if (user?.email) startActivity(user.email);
+    else stopActivity();
+  }, [user?.email, isLoading]);
+  // Watching a recording is not itself recorded.
+  useEffect(() => {
+    setActivityPaused(location.pathname.startsWith('/actividad'));
+  }, [location.pathname]);
 
   useEffect(() => {
     // Set up the session expiration handler for API calls
@@ -159,11 +178,15 @@ const AppContent: React.FC = () => {
           <Route path="/agroproyectos" element={<AgroPage />} />
           <Route path="/agroproyectos/:id" element={<AgroDetailPage />} />
           <Route path="/uso-ia" element={<AIUsagePage />} />
+          <Route path="/actividad" element={<ActivityRoute><ActividadPage /></ActivityRoute>} />
+          <Route path="/actividad/sesion/:id" element={<ActivityRoute><ActividadSessionPage /></ActivityRoute>} />
           <Route path="*" element={<Navigate to="/hoy" replace />} />
         </Routes>
         </Suspense>
         </ScreenErrorBoundary>
       </ProtectedRoute>
+
+      {user && <ActivityNotice />}
 
       <SessionExpiredDialog
         isOpen={sessionExpired}

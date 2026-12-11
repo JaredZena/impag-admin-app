@@ -16,6 +16,7 @@ import {
   type SaleBadgeKind,
 } from '@/utils/onlineSale';
 import { saveOnlineSale } from '@/utils/onlineSaleApi';
+import { reportClientError } from '@/utils/activity/recorder';
 import type { OnlineSale, OnlineSaleDelivery, OnlineSaleInput, OnlineSaleStockStatus } from '@/types/api';
 
 interface OnlineSaleControlProps {
@@ -92,6 +93,20 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [dialogOpen, saving]);
+
+  // «Actividad»: the blocks and form errors shown here never reach the server
+  // (e.g. «No se puede vender: el precio está abajo del mínimo», Hernán 12-04).
+  const blockedLabel = (() => {
+    if (statuses === null) return null;
+    const b = deriveSaleBadge(onlineSale, statuses, { price, floor, margin });
+    return b.kind === 'blocked' ? b.label : null;
+  })();
+  useEffect(() => {
+    if (blockedLabel) reportClientError({ kind: 'blocked', message: blockedLabel, detail: { productId } });
+  }, [blockedLabel, productId]);
+  useEffect(() => {
+    if (formError) reportClientError({ kind: 'form_error', message: formError, detail: { productId, form: 'Vender en línea' } });
+  }, [formError, productId]);
 
   // Wait for sale-status.json so the switch doesn't flicker for the products
   // that were turned on outside the admin (online_sale null + buyable).

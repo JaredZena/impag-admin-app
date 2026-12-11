@@ -30,11 +30,13 @@ import {
   Landmark,
   Lightbulb,
   Gauge,
-  Store
+  Store,
+  Activity
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsOwner } from '@/hooks/useIsOwner';
+import { useCanViewActivity } from '@/hooks/useCanViewActivity';
 
 interface SidebarProps {
   className?: string;
@@ -50,9 +52,11 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', isCollapsed, toggleCo
   const location = useLocation();
   const { user, logout } = useAuth();
   const isOwner = useIsOwner();
+  const canViewActivity = useCanViewActivity();
 
   // ownerOnly: finanzas, sólo Jared y JD (GET /auth/me).
-  type NavItem = { path: string; label: string; icon: React.ReactNode; ownerOnly?: boolean };
+  // activityOnly: «Actividad», sólo AUDIT_VIEWER_EMAILS (GET /audit/viewer).
+  type NavItem = { path: string; label: string; icon: React.ReactNode; ownerOnly?: boolean; activityOnly?: boolean };
 
   // Plan de adopción (Obsidian «IMPAG App Adoption Plan»): seis entradas para
   // el equipo — Hoy, Pendientes, Clientes, Cotizaciones, Ventas, Catálogo.
@@ -106,6 +110,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', isCollapsed, toggleCo
         { path: '/campaigns', label: 'Campañas', icon: <Megaphone size={20} /> },
         { path: '/tiktok', label: 'TikTok', icon: <Music size={20} /> },
         { path: '/roadmap', label: 'Plan de la app', icon: <MapIcon size={20} /> },
+        { path: '/actividad', label: 'Actividad', icon: <Activity size={20} />, activityOnly: true },
       ],
     },
   ];
@@ -234,7 +239,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', isCollapsed, toggleCo
                   </button>
                   {open && (
                     <div className="space-y-1 mt-1">
-                      {group.items.filter((item) => !item.ownerOnly || isOwner).map(renderItem)}
+                      {group.items.filter((item) => (!item.ownerOnly || isOwner) && (!item.activityOnly || canViewActivity)).map(renderItem)}
                     </div>
                   )}
                 </div>

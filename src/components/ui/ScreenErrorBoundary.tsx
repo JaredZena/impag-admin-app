@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportClientError } from '@/utils/activity/recorder';
 
 // If one screen breaks (bad data, a bug), show a plain message with a way
 // out instead of a blank white page; the menu keeps working.
@@ -9,8 +10,16 @@ export default class ScreenErrorBoundary extends Component<{ children: ReactNode
     return { failed: true };
   }
 
-  componentDidCatch(error: unknown) {
+  componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error('Screen crashed:', error);
+    reportClientError({
+      kind: 'screen_crash',
+      message: error instanceof Error ? error.message || error.name : String(error),
+      detail: {
+        stack: error instanceof Error ? error.stack?.slice(0, 4000) : undefined,
+        componentStack: info?.componentStack?.slice(0, 2000) ?? undefined,
+      },
+    });
   }
 
   render() {

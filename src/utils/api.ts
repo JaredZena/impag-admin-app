@@ -1,3 +1,5 @@
+import { API_MARK, newId, reportClientError } from './activity/recorder';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 const DISABLE_AUTH = import.meta.env.VITE_DISABLE_AUTH === 'true';
 
@@ -90,18 +92,35 @@ export const apiRequest = async (endpoint: string, options: RequestInit = {}) =>
     headers['Content-Type'] = 'application/json';
   }
 
+  // Ties this call to the session recording and to the server's request log
+  // («Actividad», src/utils/activity/recorder.ts).
+  const clientRequestId = newId();
+  headers['X-Client-Request-Id'] = clientRequestId;
+  const method = (options.method || 'GET').toUpperCase();
+
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
       headers,
-    });
+      [API_MARK]: true,
+    } as RequestInit);
   } catch {
     // fetch only throws when the request never reached the server
-    throw new ApiError('Sin conexión con el servidor. Revisa el internet e intenta de nuevo.', 0);
+    const message = 'Sin conexión con el servidor. Revisa el internet e intenta de nuevo.';
+    reportClientError({ kind: 'network_error', message, method, endpoint, clientRequestId });
+    throw new ApiError(message, 0);
   }
 
   if (response.status === 401) {
+    reportClientError({
+      kind: 'session_expired',
+      message: 'Tu sesión expiró. Vuelve a entrar con Google.',
+      status: 401,
+      method,
+      endpoint,
+      clientRequestId,
+    });
     // Token expired - use the session expiration handler if available
     console.log('Session expired - handling gracefully');
     localStorage.removeItem('google_token');
@@ -117,7 +136,18 @@ export const apiRequest = async (endpoint: string, options: RequestInit = {}) =>
   }
 
   if (!response.ok) {
-    throw new ApiError(friendlyErrorMessage(response.status, await response.text()), response.status);
+    const body = await response.text();
+    const message = friendlyErrorMessage(response.status, body);
+    reportClientError({
+      kind: 'api_error',
+      message,
+      status: response.status,
+      method,
+      endpoint,
+      clientRequestId,
+      detail: { server: body.slice(0, 1000) },
+    });
+    throw new ApiError(message, response.status);
   }
 
   return response.json();
