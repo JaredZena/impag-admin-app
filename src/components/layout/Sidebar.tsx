@@ -31,7 +31,8 @@ import {
   Lightbulb,
   Gauge,
   Store,
-  Activity
+  Activity,
+  BookOpen
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,6 +69,8 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', isCollapsed, toggleCo
     { path: '/quotes', label: 'Cotizaciones', icon: <FileBarChart size={20} /> },
     { path: '/sales', label: 'Ventas', icon: <TrendingUp size={20} /> },
     { path: '/customers', label: 'Clientes', icon: <UserCircle size={20} /> },
+    // Guías de los videos, para todo el equipo antes de que salga el reel.
+    { path: '/guias', label: 'Guías de video', icon: <BookOpen size={20} /> },
   ];
 
   const navigationGroups: { key: string; label: string; icon: React.ReactNode; items: NavItem[] }[] = [

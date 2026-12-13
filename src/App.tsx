@@ -55,6 +55,7 @@ const AgroPage = lazy(() => import('./components/campo/AgroPage'));
 const AgroDetailPage = lazy(() => import('./components/campo/AgroDetailPage'));
 const AIUsagePage = lazy(() => import('./components/campo/AIUsagePage'));
 const StoreVisibilityPage = lazy(() => import('./components/store/StoreVisibilityPage'));
+const GuiasPage = lazy(() => import('./components/guias/GuiasPage'));
 // «Actividad» (sólo Jared): errores, cambios y grabaciones de sesión.
 const ActividadPage = lazy(() => import('./components/activity/ActividadPage'));
 const ActividadSessionPage = lazy(() => import('./components/activity/ActividadSessionPage'));
@@ -171,6 +172,7 @@ const AppContent: React.FC = () => {
           <Route path="/whatsapp" element={<WhatsAppQueuePage />} />
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/guias" element={<GuiasPage />} />
           <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/apoyos" element={<ApoyosPage />} />
           <Route path="/apoyos/nuevo" element={<ApoyoEditorPage />} />
