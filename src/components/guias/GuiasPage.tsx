@@ -147,6 +147,7 @@ const GuiasPage: React.FC = () => {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar guía: gallinero, cerdos, riego, solar…"
                 aria-label="Buscar guía"
+                className="h-11 sm:h-9"
                 maxLength={120}
               />
             </div>
@@ -157,7 +158,7 @@ const GuiasPage: React.FC = () => {
                 value={order}
                 onChange={(e) => isGuiaOrder(e.target.value) && setOrder(e.target.value)}
                 aria-label="Ordenar guías"
-                className="h-9 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 sm:flex-none"
+                className="h-11 min-w-0 flex-1 rounded-md sm:h-9 border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 sm:flex-none"
               >
                 {ORDERS.map((o) => (
                   <option key={o.key} value={o.key}>
@@ -174,7 +175,7 @@ const GuiasPage: React.FC = () => {
                 type="button"
                 onClick={() => setFilter(f.key)}
                 aria-pressed={filter === f.key}
-                className={`rounded-full px-3 py-1 text-sm transition-colors ${
+                className={`min-h-10 rounded-full px-3 py-1 text-sm transition-colors sm:min-h-0 ${
                   filter === f.key ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
@@ -289,7 +290,7 @@ function GuiaCard({ guide: g, now, onPlay, onCopy }: { guide: Guia; now: Date; o
               href={main.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md sm:min-h-0 bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
             >
               <FileText size={15} />
               Abrir guía{main.pages ? ` · ${main.pages} p.` : ''}
@@ -301,7 +302,7 @@ function GuiaCard({ guide: g, now, onPlay, onCopy }: { guide: Guia; now: Date; o
               href={f.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md sm:min-h-0 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50"
             >
               {f.label.replace(/\s*\(.*\)$/, '')}
               {f.pages ? ` · ${f.pages} p.` : ''}
@@ -311,7 +312,7 @@ function GuiaCard({ guide: g, now, onPlay, onCopy }: { guide: Guia; now: Date; o
             <button
               type="button"
               onClick={onCopy}
-              className="inline-flex items-center gap-1.5 rounded-md border-0 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md sm:min-h-0 border-0 bg-white px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50"
             >
               <Copy size={15} />
               Copiar link de compra
@@ -319,16 +320,17 @@ function GuiaCard({ guide: g, now, onPlay, onCopy }: { guide: Guia; now: Date; o
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        {/* Full finger-size tap targets on phones (44 px); compact from sm up. */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 text-sm sm:mt-2 sm:gap-x-3 sm:gap-y-1 sm:text-xs">
           {g.files.map((f) => (
-            <a key={f.download_url} href={f.download_url} className="inline-flex items-center gap-1 text-gray-600 underline">
+            <a key={f.download_url} href={f.download_url} className="inline-flex min-h-11 items-center gap-1 text-gray-600 underline sm:min-h-0">
               <Download size={12} />
               Descargar {g.files.length > 1 ? f.label.replace(/\s*\(.*\)$/, '').toLowerCase() : 'PDF'}
-              {f.bytes ? ` (${formatMb(f.bytes)})` : ''}
+              {f.bytes ? <span className="whitespace-nowrap">&nbsp;({formatMb(f.bytes)})</span> : null}
             </a>
           ))}
           {g.page_url && (
-            <a href={g.page_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-gray-600 underline">
+            <a href={g.page_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-gray-600 underline sm:min-h-0">
               <ExternalLink size={12} />
               Página en la tienda
             </a>
@@ -336,8 +338,8 @@ function GuiaCard({ guide: g, now, onPlay, onCopy }: { guide: Guia; now: Date; o
         </div>
 
         {g.bullets.length > 0 && (
-          <details className="mt-2 text-sm text-gray-700">
-            <summary className="cursor-pointer text-xs font-medium text-gray-500">Qué trae la guía</summary>
+          <details className="text-sm text-gray-700 sm:mt-2">
+            <summary className="cursor-pointer py-3 text-sm font-medium text-gray-500 sm:py-0 sm:text-xs">Qué trae la guía</summary>
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {g.bullets.map((b) => (
                 <li key={b}>{b}</li>
