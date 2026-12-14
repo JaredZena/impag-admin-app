@@ -153,3 +153,34 @@ describe('freshness', () => {
     expect(freshness({ first_seen: null, updated_at: null }, NOW)).toBeNull();
   });
 });
+
+describe('sort orders', () => {
+  const barato = g({ key: 'barato', title: '«Tanque» de 5,000 L', price: 99, videos: [vid('2026-10-01 14:00', 'Publicado')] });
+  const nuevo = g({ key: 'nuevo-ayer', title: 'Abono de lombriz', first_seen: '2026-12-12T10:00:00', videos: [vid('2026-12-20 14:00')] });
+  const borrador = g({ ...luz, price: 199 }); // proposed price of a draft: not buyable yet
+  const all = [gallinero, cerdos, borrador, destete, sinFecha, barato, nuevo];
+  const keys = (o: Parameters<typeof sortGuias>[2]) => sortGuias(all, NOW, o).map((x) => x.key);
+
+  it('default is the recommended order', () => {
+    expect(keys(undefined)).toEqual(keys('recomendado'));
+  });
+  it('recién agregadas: newest first_seen first, then newest reel among the backfilled ones', () => {
+    expect(keys('recientes')).toEqual(['nuevo-ayer', 'kit-solar-rancho', 'becerro-destete', 'cerdos-traspatio', 'gallinero', 'barato', 'nueva']);
+  });
+  it('fecha del video both ways, undated reels last either way', () => {
+    expect(keys('video_nuevo')).toEqual(['nuevo-ayer', 'kit-solar-rancho', 'becerro-destete', 'cerdos-traspatio', 'gallinero', 'barato', 'nueva']);
+    expect(keys('video_viejo')).toEqual(['barato', 'gallinero', 'cerdos-traspatio', 'becerro-destete', 'kit-solar-rancho', 'nuevo-ayer', 'nueva']);
+  });
+  it('nombre A–Z ignores accents, case and a leading quote', () => {
+    expect(keys('nombre')).toEqual(['nueva', 'nuevo-ayer', 'cerdos-traspatio', 'gallinero', 'kit-solar-rancho', 'barato', 'becerro-destete']);
+  });
+  it('precio both ways, a draft last either way even with a proposed price, ties in recommended order', () => {
+    expect(keys('precio_asc')).toEqual(['barato', 'becerro-destete', 'nuevo-ayer', 'nueva', 'cerdos-traspatio', 'gallinero', 'kit-solar-rancho']);
+    expect(keys('precio_desc')).toEqual(['becerro-destete', 'nuevo-ayer', 'nueva', 'cerdos-traspatio', 'gallinero', 'barato', 'kit-solar-rancho']);
+  });
+  it('does not change the list it was given', () => {
+    const copy = [...all];
+    sortGuias(all, NOW, 'nombre');
+    expect(all).toEqual(copy);
+  });
+});

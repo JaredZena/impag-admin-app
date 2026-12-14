@@ -164,10 +164,48 @@ export function matchesFilter(g: Guia, filter: GuiaFilter, now: Date = new Date(
   }
 }
 
-/** Reels about to go out first (soonest first), then the rest, newest reel first. */
-export function sortGuias(guides: readonly Guia[], now: Date = new Date()): Guia[] {
+export type GuiaOrder =
+  | 'recomendado'
+  | 'recientes'
+  | 'video_nuevo'
+  | 'video_viejo'
+  | 'nombre'
+  | 'precio_asc'
+  | 'precio_desc';
+
+export const ORDERS: { key: GuiaOrder; label: string }[] = [
+  { key: 'recomendado', label: 'Video por salir primero' },
+  { key: 'recientes', label: 'Recién agregadas' },
+  { key: 'video_nuevo', label: 'Fecha del video: más nueva' },
+  { key: 'video_viejo', label: 'Fecha del video: más vieja' },
+  { key: 'nombre', label: 'Nombre (A–Z)' },
+  { key: 'precio_asc', label: 'Precio: menor a mayor' },
+  { key: 'precio_desc', label: 'Precio: mayor a menor' },
+];
+
+export const isGuiaOrder = (s: string | null | undefined): s is GuiaOrder => ORDERS.some((o) => o.key === s);
+
+const time = (s: string | null) => {
+  const t = s ? new Date(s).getTime() : NaN;
+  return Number.isNaN(t) ? null : t;
+};
+
+/** Missing values go last in either direction. */
+const byNullable = (a: number | null, b: number | null, dir: 1 | -1) =>
+  a === b ? 0 : a === null ? 1 : b === null ? -1 : (a - b) * dir;
+
+// A draft's proposed price is not one a customer can pay yet: drafts sort last by price.
+const salePrice = (g: Guia) => (g.status === 'a_la_venta' ? g.price : null);
+
+const titleKey = (t: string) => t.replace(/^[^\p{L}\p{N}]+/u, '');
+
+/**
+ * «recomendado»: reels about to go out first (soonest first), then the rest, newest reel first.
+ * Every other order breaks its ties with that one.
+ */
+export function sortGuias(guides: readonly Guia[], now: Date = new Date(), order: GuiaOrder = 'recomendado'): Guia[] {
   const rank = (t: ReelTiming) => (t.state === 'por_salir' ? 0 : t.state === 'publicado' ? 1 : 2);
-  return [...guides]
+  const base = [...guides]
     .map((g) => ({ g, t: reelTiming(g, now) }))
     .sort((a, b) => {
       const r = rank(a.t) - rank(b.t);
@@ -180,8 +218,22 @@ export function sortGuias(guides: readonly Guia[], now: Date = new Date()): Guia
         return a.t.state === 'por_salir' ? ad - bd : bd - ad;
       }
       return a.g.title.localeCompare(b.g.title, 'es');
-    })
-    .map(({ g }) => g);
+    });
+  const reel = (x: (typeof base)[number]) => x.t.date?.getTime() ?? null;
+  const cmp: Record<GuiaOrder, ((a: (typeof base)[number], b: (typeof base)[number]) => number) | null> = {
+    recomendado: null,
+    // Guides posted before the admin existed have no first_seen: newest reel first among them.
+    recientes: (a, b) =>
+      byNullable(time(a.g.first_seen), time(b.g.first_seen), -1) || byNullable(reel(a), reel(b), -1),
+    video_nuevo: (a, b) => byNullable(reel(a), reel(b), -1),
+    video_viejo: (a, b) => byNullable(reel(a), reel(b), 1),
+    nombre: (a, b) =>
+      titleKey(a.g.title).localeCompare(titleKey(b.g.title), 'es', { sensitivity: 'base', numeric: true }),
+    precio_asc: (a, b) => byNullable(salePrice(a.g), salePrice(b.g), 1),
+    precio_desc: (a, b) => byNullable(salePrice(a.g), salePrice(b.g), -1),
+  };
+  const c = cmp[order] ?? null;
+  return (c ? base.sort(c) : base).map(({ g }) => g);
 }
 
 const DAY = 24 * 3600 * 1000;

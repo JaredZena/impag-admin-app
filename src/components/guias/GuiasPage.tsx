@@ -4,7 +4,8 @@
 // Posted from impag-videos (tools/guias_admin.py); read from GET /guias.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Copy, Download, ExternalLink, FileText, Play, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowUpDown, BookOpen, Copy, Download, ExternalLink, FileText, Play, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import LoadError from '@/components/ui/LoadError';
@@ -15,13 +16,16 @@ import {
   fetchGuias,
   formatMb,
   freshness,
+  isGuiaOrder,
   matchesFilter,
   matchesQuery,
+  ORDERS,
   reelLine,
   reelTiming,
   sortGuias,
   type Guia,
   type GuiaFilter,
+  type GuiaOrder,
   type GuiasData,
 } from '@/utils/guias';
 
@@ -36,6 +40,18 @@ const FILTERS: { key: GuiaFilter; label: string }[] = [
 // Signed links last 12 h; reload the list when the tab comes back after an hour.
 const STALE_MS = 60 * 60 * 1000;
 
+// The chosen order lives in the link (?orden=, so back, refresh and a shared link keep it)
+// and is remembered for the next visit.
+const ORDER_KEY = 'guias.orden';
+const savedOrder = (): GuiaOrder | null => {
+  try {
+    const v = localStorage.getItem(ORDER_KEY);
+    return isGuiaOrder(v) ? v : null;
+  } catch {
+    return null;
+  }
+};
+
 const GuiasPage: React.FC = () => {
   const { addNotification } = useNotifications();
   const [data, setData] = useState<GuiasData | null>(null);
@@ -43,6 +59,25 @@ const GuiasPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<GuiaFilter>('todas');
   const [playing, setPlaying] = useState<Guia | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlOrder = searchParams.get('orden');
+  const order: GuiaOrder = isGuiaOrder(urlOrder) ? urlOrder : (savedOrder() ?? 'recomendado');
+  const setOrder = (o: GuiaOrder) => {
+    try {
+      localStorage.setItem(ORDER_KEY, o);
+    } catch {
+      /* private mode: the link still keeps it */
+    }
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (o === 'recomendado') next.delete('orden');
+        else next.set('orden', o);
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const loadedAt = useRef(0);
 
   const load = useCallback(async () => {
@@ -69,7 +104,7 @@ const GuiasPage: React.FC = () => {
   }, [load]);
 
   const now = useMemo(() => new Date(), [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const guides = useMemo(() => sortGuias(data?.guides ?? [], now), [data, now]);
+  const guides = useMemo(() => sortGuias(data?.guides ?? [], now, order), [data, now, order]);
   const counts = useMemo(
     () => Object.fromEntries(FILTERS.map((f) => [f.key, guides.filter((g) => matchesFilter(g, f.key, now)).length])),
     [guides, now],
@@ -104,14 +139,34 @@ const GuiasPage: React.FC = () => {
         </div>
 
         <Card className="p-3 sm:p-4 mb-4 shadow-sm border-0 rounded-xl">
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar guía: gallinero, cerdos, riego, solar…"
-            aria-label="Buscar guía"
-            maxLength={120}
-          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar guía: gallinero, cerdos, riego, solar…"
+                aria-label="Buscar guía"
+                maxLength={120}
+              />
+            </div>
+            <label className="flex shrink-0 items-center gap-2 text-sm text-gray-600">
+              <ArrowUpDown size={15} className="text-gray-400" aria-hidden="true" />
+              <span className="whitespace-nowrap">Ordenar:</span>
+              <select
+                value={order}
+                onChange={(e) => isGuiaOrder(e.target.value) && setOrder(e.target.value)}
+                aria-label="Ordenar guías"
+                className="h-9 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 sm:flex-none"
+              >
+                {ORDERS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {FILTERS.map((f) => (
               <button
