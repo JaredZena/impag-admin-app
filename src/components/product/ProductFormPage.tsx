@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { apiRequest } from '@/utils/api';
+import { marginHelpText } from '@/utils/margin';
 import { PRODUCT_UNITS } from '@/utils/productUnits';
 
 interface ProductFormData {
@@ -45,6 +46,8 @@ const ProductFormPage: React.FC = () => {
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [errors, setErrors] = useState<Partial<ProductFormData>>({});
   const [loading, setLoading] = useState(false);
+  // Bombeo kit priced by JD's sheet: the backend refuses a price change (409).
+  const [priceFromSheet, setPriceFromSheet] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [specifications, setSpecifications] = useState<Array<{key: string, value: string}>>([]);
@@ -88,6 +91,7 @@ const ProductFormPage: React.FC = () => {
       const response = await apiRequest(`/products/${productId}`);
       const product = response.data;
       
+      setPriceFromSheet(!!product.price_from_sheet);
       setFormData({
         name: product.name || '',
         description: product.description || '',
@@ -408,8 +412,14 @@ const ProductFormPage: React.FC = () => {
                   value={formData.price}
                   onChange={(e) => handleInputChange('price', e.target.value)}
                   placeholder="0.00"
+                  disabled={priceFromSheet}
                   className={errors.price ? 'border-red-300' : ''}
                 />
+                {priceFromSheet && (
+                  <p className="text-xs text-amber-700 mt-1">
+                    Este precio viene de la hoja de JD «Plantillas Villarreal Division Equipos» y se vuelve a poner cada vez que se publica. Cámbialo en la hoja.
+                  </p>
+                )}
                 {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price}</p>}
               </div>
 
@@ -445,7 +455,7 @@ const ProductFormPage: React.FC = () => {
                   className={errors.default_margin ? 'border-red-300' : ''}
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Ejemplo: 0.25 = 25% de margen
+                  {marginHelpText(formData.default_margin ? parseFloat(formData.default_margin) : null)}
                 </p>
                 {errors.default_margin && <p className="text-red-500 text-xs mt-1">{errors.default_margin}</p>}
               </div>

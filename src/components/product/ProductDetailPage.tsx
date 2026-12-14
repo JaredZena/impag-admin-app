@@ -9,6 +9,7 @@ import ProductImagesSection, { ProductImage } from './ProductImagesSection';
 import StoreDescriptionSection from './StoreDescriptionSection';
 import StorePageCta from './StorePageCta';
 import { apiRequest } from '@/utils/api';
+import { marginHelpText } from '@/utils/margin';
 import { formatReadableDate } from '@/utils/dateUtils';
 import { formatCurrency } from '@/utils/currencyUtils';
 import { PRODUCT_UNITS, productUnitLabel } from '@/utils/productUnits';
@@ -36,6 +37,7 @@ interface Product {
   currency?: string;
   calculated_price?: number | null;
   is_calculated_price?: boolean;
+  price_from_sheet?: boolean;
   // Product images (presigned URLs, ~1h validity)
   images?: ProductImage[];
   // "Especificaciones en la página" (todoparaelcampo.com.mx); null = the page's own text
@@ -565,6 +567,9 @@ const ProductDetailPage: React.FC = () => {
                       {product.is_calculated_price && (
                         <p className="text-xs text-gray-500">calculado con costo + ganancia</p>
                       )}
+                      {product.price_from_sheet && (
+                        <p className="text-xs text-amber-700">Precio de la hoja de JD (Plantillas Villarreal Division Equipos): cámbialo en la hoja.</p>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs sm:text-sm text-amber-700">Sin precio. Ponlo en Precios de venta.</p>
@@ -586,7 +591,7 @@ const ProductDetailPage: React.FC = () => {
                         placeholder="0.25"
                       />
                       <p className="text-xs text-gray-400">
-                        Ej: 0.25 = 25% de margen
+                        {marginHelpText(editedProduct.default_margin)}
                       </p>
                       {/* Quick margin presets */}
                       <div className="flex flex-wrap gap-1 mt-2">

@@ -100,7 +100,7 @@ describe('deriveSaleBadge', () => {
 describe('saleReasonLabel', () => {
   test('maps known codes and falls back for unknown ones', () => {
     expect(saleReasonLabel('not_tier1')).toBe(
-      'este producto aún no está habilitado para venta en línea (pide a Jared)',
+      'este producto aún no está habilitado para venta en línea (pulsa Publicar)',
     );
     expect(saleReasonLabel('unit_mismatch')).toBe('falta la unidad del producto');
     expect(saleReasonLabel('algo_nuevo')).toBe('motivo: algo_nuevo');
@@ -192,14 +192,14 @@ describe('notVerifiedLabel', () => {
   test('price under cost + margin names both numbers and what to change', () => {
     // #962 malacate on 11-26: $2,500 vs floor $2,924.27 at 25%
     expect(notVerifiedLabel({ price: 2500, floor: 2924.27, margin: 0.25 })).toBe(
-      'el precio $2,500.00 está abajo del mínimo $2,924.27 (costo + 25% de margen); sube el precio o baja el Margen por defecto',
+      'el precio $2,500.00 está abajo del mínimo $2,924.27 (costo ÷ 0.75: 25% de margen sobre el precio, 33.3% arriba del costo); sube el precio o baja el Margen por defecto',
     );
   });
 
   test('price under cost itself says so and only asks to raise the price', () => {
     // #979 kit solar 1000 W on 12-04: $22,241.38 vs cost $22,787.14, floor $26,808.40 at 15%
     expect(notVerifiedLabel({ price: 22241.38, floor: 26808.4, margin: 0.15 })).toBe(
-      'el precio $22,241.38 está abajo del costo $22,787.14; sube el precio a por lo menos $26,808.40 (costo + 15% de margen) o corrige el costo si está mal',
+      'el precio $22,241.38 está abajo del costo $22,787.14; sube el precio a por lo menos $26,808.40 (costo ÷ 0.85: 15% de margen sobre el precio, 17.6% arriba del costo) o corrige el costo si está mal (el costo del proveedor va sin IVA)',
     );
   });
 
@@ -222,7 +222,7 @@ describe('notVerifiedLabel', () => {
   test('badge uses it only when the row passes pricing', () => {
     const blocked = [status(false, ['not_verified', 'iva_unknown'])];
     expect(deriveSaleBadge(config(), blocked, { price: 2500, floor: 2924.27, margin: 0.25 }).label).toBe(
-      'No se puede vender: el precio $2,500.00 está abajo del mínimo $2,924.27 (costo + 25% de margen); sube el precio o baja el Margen por defecto; falta indicar si lleva IVA',
+      'No se puede vender: el precio $2,500.00 está abajo del mínimo $2,924.27 (costo ÷ 0.75: 25% de margen sobre el precio, 33.3% arriba del costo); sube el precio o baja el Margen por defecto; falta indicar si lleva IVA',
     );
     expect(deriveSaleBadge(config(), blocked).label).toBe(
       'No se puede vender: el precio no está verificado (revisa costo y margen); falta indicar si lleva IVA',

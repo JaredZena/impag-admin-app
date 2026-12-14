@@ -27,6 +27,8 @@ export interface ProductRowProps {
   categoryOptions?: { value: string; label: string }[];
   currency?: string;
   isCalculatedPrice?: boolean;
+  /** Bombeo kit priced by JD's sheet: read-only here (the backend refuses a change). */
+  priceFromSheet?: boolean;
   calculatedPrice?: number | null;
   defaultMargin?: number | null;
   storefrontTitle?: string | null;
@@ -52,6 +54,7 @@ const ProductRow: React.FC<ProductRowProps> = ({
   categoryOptions = [],
   currency,
   isCalculatedPrice,
+  priceFromSheet = false,
   calculatedPrice,
   defaultMargin,
   storefrontTitle,
@@ -369,9 +372,11 @@ const ProductRow: React.FC<ProductRowProps> = ({
           />
         ) : (
           <div
-            className="flex items-center cursor-pointer hover:bg-gray-100 rounded px-2 py-1"
+            className={`flex items-center rounded px-2 py-1 ${priceFromSheet ? '' : 'cursor-pointer hover:bg-gray-100'}`}
+            title={priceFromSheet ? 'Este precio viene de la hoja de JD; cámbialo en la hoja «Plantillas Villarreal Division Equipos»' : undefined}
             onClick={(e) => {
               e.stopPropagation();
+              if (priceFromSheet) return;
               setTempPrice(price?.toString() || '');
               setEditingPrice(true);
             }}
@@ -389,10 +394,15 @@ const ProductRow: React.FC<ProductRowProps> = ({
                   {isCalculatedPrice ? ' calculado con costo + ganancia' : ''}
                 </div>
               )}
+              {priceFromSheet && (
+                <div className="text-xs text-amber-700 mt-1 max-w-[11rem]">Precio de la hoja de JD: cámbialo en la hoja</div>
+              )}
             </div>
-            <svg className="w-3 h-3 ml-1 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
+            {!priceFromSheet && (
+              <svg className="w-3 h-3 ml-1 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            )}
           </div>
         )}
       </td>

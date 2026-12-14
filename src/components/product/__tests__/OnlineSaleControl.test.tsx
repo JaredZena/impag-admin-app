@@ -34,7 +34,7 @@ test('the blocked badge names the minimum price from the row (#962 on 11-26)', (
   );
   expect(
     screen.getByText(
-      'No se puede vender: el precio $2,500.00 está abajo del mínimo $2,924.27 (costo + 25% de margen); sube el precio o baja el Margen por defecto',
+      'No se puede vender: el precio $2,500.00 está abajo del mínimo $2,924.27 (costo ÷ 0.75: 25% de margen sobre el precio, 33.3% arriba del costo); sube el precio o baja el Margen por defecto',
     ),
   ).toBeInTheDocument();
 });
