@@ -56,10 +56,11 @@ const GuiasPage: React.FC = () => {
   const { addNotification } = useNotifications();
   const [data, setData] = useState<GuiasData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // «Ver la guía» on /videos opens this page searched for it (?q=).
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [filter, setFilter] = useState<GuiaFilter>('todas');
   const [playing, setPlaying] = useState<Guia | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
   const urlOrder = searchParams.get('orden');
   const order: GuiaOrder = isGuiaOrder(urlOrder) ? urlOrder : (savedOrder() ?? 'recomendado');
   const setOrder = (o: GuiaOrder) => {

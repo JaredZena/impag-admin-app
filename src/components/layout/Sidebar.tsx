@@ -32,7 +32,8 @@ import {
   Gauge,
   Store,
   Activity,
-  BookOpen
+  BookOpen,
+  Clapperboard
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -71,6 +72,8 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', isCollapsed, toggleCo
     { path: '/customers', label: 'Clientes', icon: <UserCircle size={20} /> },
     // Guías de los videos, para todo el equipo antes de que salga el reel.
     { path: '/guias', label: 'Guías de video', icon: <BookOpen size={20} /> },
+    // Todos los reels: estado, fechas por red, vistas y seguidores (antes la hoja «IMPAG Reels»).
+    { path: '/videos', label: 'Videos', icon: <Clapperboard size={20} /> },
   ];
 
   const navigationGroups: { key: string; label: string; icon: React.ReactNode; items: NavItem[] }[] = [

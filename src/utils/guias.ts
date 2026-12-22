@@ -140,9 +140,13 @@ export function guideText(g: Guia): string {
 }
 
 export function matchesQuery(g: Guia, query: string): boolean {
+  return matchesWords(guideText(g), query);
+}
+
+/** Every word of the query is in the (folded) text: as typed, without its plural/gender ending, or as a synonym. */
+export function matchesWords(text: string, query: string): boolean {
   const words = fold(query).split(/[^a-z0-9ñ]+/).filter(Boolean);
   if (!words.length) return true;
-  const text = guideText(g);
   return words.every((w) => {
     const s = stem(w);
     return text.includes(w) || text.includes(s) || (SYNONYMS[s] !== undefined && text.includes(SYNONYMS[s]));
