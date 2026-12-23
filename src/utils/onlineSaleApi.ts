@@ -35,6 +35,18 @@ export const saveOnlineSale = async (
   }
 };
 
+// Yes to a price the store held because it is over 5x away from the published one.
+export const confirmPrice = async (productId: string | number, price: number): Promise<OnlineSaleResponse> => {
+  try {
+    return await apiRequest(`/products/${productId}/confirm-price`, {
+      method: 'PUT',
+      body: JSON.stringify({ price }),
+    });
+  } catch (err) {
+    throw friendlyError(err);
+  }
+};
+
 // Back to "never configured" (NULL): the storefront falls back to its own config.
 export const clearOnlineSale = async (productId: string | number): Promise<OnlineSaleResponse> => {
   try {

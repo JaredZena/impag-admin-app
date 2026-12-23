@@ -1,3 +1,4 @@
+import { toUploadableImage } from '@/utils/imageUpload';
 import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -71,7 +72,7 @@ const ProductImagesSection: React.FC<ProductImagesSectionProps> = ({
       setUploadProgress({ current: i + 1, total: files.length });
       try {
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', await toUploadableImage(file));
         // apiRequest skips the Content-Type header for FormData bodies,
         // letting the browser set the multipart boundary itself.
         const response = await apiRequest(`${basePath}/images`, {
@@ -176,7 +177,7 @@ const ProductImagesSection: React.FC<ProductImagesSectionProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept="image/*"
             multiple
             className="hidden"
             onChange={handleFilesSelected}

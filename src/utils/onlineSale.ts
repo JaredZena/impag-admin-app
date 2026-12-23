@@ -113,15 +113,51 @@ export interface SaleBadge {
 // or above calculated_price (min supplier cost ÷ (1 − Margen por defecto)),
 // with the same 2% slack as the storefront sync.
 export interface SalePricing {
+  hold?: PriceHold | null;
+  confirmedPrice?: number | null;
   price?: number | null;
   floor?: number | null;
   margin?: number | null;
 }
 
-const FLOOR_SLACK = 0.98;
-
 const money = (n: number): string =>
   n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2 });
+
+// One entry of the storefront's public/price-holds.json: a price the last
+// publish run did not put on the page, and why.
+export interface PriceHold {
+  handle: string;
+  kind: 'large_change' | 'below_floor' | 'placeholder' | 'by_hand';
+  store_price: number;
+  price: number;
+  floor: number | null;
+}
+
+const samePrice = (a?: number | null, b?: number | null): boolean =>
+  a != null && b != null && Math.abs(a - b) < 0.005;
+
+// The hold that still applies to the price on screen. One about an older price
+// says nothing about this one: that needs a publish.
+export const currentHold = (holds: PriceHold[] | null | undefined, price?: number | null): PriceHold | null =>
+  holds?.find((h) => samePrice(h.price, price)) ?? null;
+
+// Why the page doesn't have the price, and what the person can do about it.
+export const holdLabel = (hold: PriceHold, confirmedPrice?: number | null): string => {
+  switch (hold.kind) {
+    case 'large_change':
+      return samePrice(confirmedPrice, hold.price)
+        ? 'precio confirmado; pulsa Publicar'
+        : `el precio cambió mucho: la página tenía ${money(hold.store_price)} y ahora dice ${money(hold.price)} (sin IVA). Revisa que sea por la misma unidad (pieza, caja, rollo) y confírmalo`;
+    case 'placeholder':
+      return `${money(hold.price)} es un precio provisional; pon el precio real y pulsa Publicar`;
+    case 'by_hand':
+      return 'Jared detuvo este precio porque la unidad no coincide con la página; avísale';
+    case 'below_floor':
+      return `la página no tomó el precio ${money(hold.price)} porque está abajo del mínimo ${money(hold.floor ?? 0)}; sube el precio, baja el margen o corrige el costo`;
+  }
+};
+
+const FLOOR_SLACK = 0.98;
 
 // Says which number to change instead of "revisa costo y margen", which left
 // Hernán re-checking products that still had a price under cost + margin.
@@ -167,10 +203,17 @@ export const deriveSaleBadge = (
     new Set((statuses ?? []).flatMap((s) => s.reasons ?? []).filter((r) => r !== 'disabled')),
   );
   if (blocking.length === 0) return { kind: 'pending', label: 'Pendiente: pulsa Publicar' };
+  const hold = pricing?.hold;
+  if (hold?.kind === 'large_change' && samePrice(pricing?.confirmedPrice, hold.price)) {
+    return { kind: 'pending', label: 'Precio confirmado: pulsa Publicar' };
+  }
   return {
     kind: 'blocked',
     label: `No se puede vender: ${blocking
-      .map((r) => (r === 'not_verified' && pricing ? notVerifiedLabel(pricing) : saleReasonLabel(r)))
+      .map((r) => (r === 'not_verified' && pricing
+        ? hold && hold.kind !== 'below_floor'
+          ? holdLabel(hold)
+          : notVerifiedLabel(pricing) : saleReasonLabel(r)))
       .join('; ')}`,
   };
 };

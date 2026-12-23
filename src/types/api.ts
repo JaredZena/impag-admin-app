@@ -40,6 +40,8 @@ export interface OnlineSaleInput {
 export interface OnlineSale extends OnlineSaleInput {
   updated_by: string | null;
   updated_at: string;
+  // «Confirmar precio»: the exact price someone said yes to.
+  confirmed_price?: number | null;
 }
 
 export interface Supplier {

@@ -568,7 +568,7 @@ const ProductDetailPage: React.FC = () => {
                         <p className="text-xs text-gray-500">calculado con costo + ganancia</p>
                       )}
                       {product.price_from_sheet && (
-                        <p className="text-xs text-amber-700">Precio de la hoja de JD (Plantillas Villarreal Division Equipos): cámbialo en la hoja.</p>
+                        <p className="text-xs text-amber-700">Subtotal del kit en la hoja de JD (Plantillas Villarreal Division Equipos) ÷ 0.70: 30% de margen, no el % de la hoja. Para cambiarlo, cambia el costo en la hoja.</p>
                       )}
                     </div>
                   ) : (

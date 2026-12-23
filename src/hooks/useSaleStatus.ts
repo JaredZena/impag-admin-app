@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { STORE_BASE_URL } from '@/hooks/useStoreLinks';
-import type { SaleStatusEntry } from '@/utils/onlineSale';
+import type { PriceHold, SaleStatusEntry } from '@/utils/onlineSale';
 
 // Backend product id -> what the store actually sells. Written by the
 // storefront's publish run (public/sale-status.json); fetched once per page
@@ -38,4 +38,27 @@ export const useSaleStatus = (productId: string | number): SaleStatusEntry[] | n
   }, [productId]);
 
   return statuses;
+};
+
+// Same idea for public/price-holds.json: prices the last publish left out.
+let holdsCache: Promise<Record<string, PriceHold[]>> | null = null;
+
+export const usePriceHolds = (productId: string | number): PriceHold[] => {
+  const [holds, setHolds] = useState<PriceHold[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    holdsCache ??= fetch(`${STORE_BASE_URL}/price-holds.json`)
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}));
+    holdsCache.then((all) => {
+      const entries = all?.[String(productId)];
+      if (active) setHolds(Array.isArray(entries) ? entries : []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [productId]);
+
+  return holds;
 };

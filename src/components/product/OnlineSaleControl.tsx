@@ -5,17 +5,19 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useNotifications } from '@/components/ui/notification';
 import { STORE_BASE_URL } from '@/hooks/useStoreLinks';
-import { useSaleStatus } from '@/hooks/useSaleStatus';
+import { usePriceHolds, useSaleStatus } from '@/hooks/useSaleStatus';
 import { formatCurrency } from '@/utils/currencyUtils';
 import {
+  currentHold,
   defaultOnlineSaleInput,
   deriveSaleBadge,
   estimateStorePrice,
+  holdLabel,
   isOnlineSaleDesired,
   validateOnlineSaleInput,
   type SaleBadgeKind,
 } from '@/utils/onlineSale';
-import { saveOnlineSale } from '@/utils/onlineSaleApi';
+import { confirmPrice, saveOnlineSale } from '@/utils/onlineSaleApi';
 import { reportClientError } from '@/utils/activity/recorder';
 import type { OnlineSale, OnlineSaleDelivery, OnlineSaleInput, OnlineSaleStockStatus } from '@/types/api';
 
@@ -80,6 +82,9 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
 }) => {
   const { addNotification } = useNotifications();
   const statuses = useSaleStatus(productId);
+  const hold = currentHold(usePriceHolds(productId), price);
+  const confirmedPrice = onlineSale?.confirmed_price;
+  const pricing = { price, floor, margin, hold, confirmedPrice };
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<DialogForm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -98,7 +103,7 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
   // (e.g. «No se puede vender: el precio está abajo del mínimo», Hernán 12-04).
   const blockedLabel = (() => {
     if (statuses === null) return null;
-    const b = deriveSaleBadge(onlineSale, statuses, { price, floor, margin });
+    const b = deriveSaleBadge(onlineSale, statuses, pricing);
     return b.kind === 'blocked' ? b.label : null;
   })();
   useEffect(() => {
@@ -113,7 +118,8 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
   if (statuses === null) return null;
 
   const desired = isOnlineSaleDesired(onlineSale, statuses);
-  const badge = deriveSaleBadge(onlineSale, statuses, { price, floor, margin });
+  const badge = deriveSaleBadge(onlineSale, statuses, pricing);
+  const canConfirm = desired && !!onlineSale && badge.kind === 'blocked' && hold?.kind === 'large_change';
   const storeUrl = `${STORE_BASE_URL}/producto/${storeHandle}`;
   const storePrice = estimateStorePrice(price, iva, currency);
 
@@ -131,6 +137,24 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
         message: (err instanceof Error && err.message) || 'No se pudo guardar',
       });
       return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmPrice = async () => {
+    if (!hold || saving) return;
+    setSaving(true);
+    try {
+      const response = await confirmPrice(productId, hold.price);
+      onSaved(response.online_sale ?? null);
+      addNotification({ type: 'success', title: 'Precio confirmado', message: SAVED_HINT, duration: 8000 });
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: 'No se pudo confirmar el precio',
+        message: (err instanceof Error && err.message) || 'Intenta de nuevo',
+      });
     } finally {
       setSaving(false);
     }
@@ -204,6 +228,19 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
       <span className="text-gray-700">Vender en línea</span>
       {badge.kind === 'off' ? null : (
         <span className={`rounded px-1.5 py-0.5 font-medium ${BADGE_CLASSES[badge.kind]}`}>{badge.label}</span>
+      )}
+      {canConfirm && hold && (
+        <button
+          type="button"
+          className="rounded bg-emerald-600 px-2 py-1 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          onClick={handleConfirmPrice}
+          disabled={saving}
+        >
+          Confirmar {formatCurrency(hold.price, 'MXN')}
+        </button>
+      )}
+      {!desired && hold && (
+        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Aviso: {holdLabel(hold)}</span>
       )}
       {desired && (
         <button

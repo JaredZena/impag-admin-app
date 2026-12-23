@@ -7,6 +7,8 @@ import { apiRequest } from '@/utils/api';
 import { marginHelpText } from '@/utils/margin';
 import { PRODUCT_UNITS } from '@/utils/productUnits';
 
+const NAME_MAX = 255; // product.name in the database
+
 interface ProductFormData {
   name: string;
   description: string;
@@ -126,6 +128,8 @@ const ProductFormPage: React.FC = () => {
 
     if (!formData.name.trim()) {
       newErrors.name = 'El nombre es requerido';
+    } else if (formData.name.trim().length > NAME_MAX) {
+      newErrors.name = `El nombre es muy largo (${formData.name.trim().length.toLocaleString('es-MX')} letras, máximo ${NAME_MAX}). Deja aquí solo el nombre y pega lo demás en Descripción.`;
     }
 
     if (!formData.sku.trim()) {
@@ -190,7 +194,7 @@ const ProductFormPage: React.FC = () => {
 
       // Prepare data
       const submitData = {
-        name: formData.name,
+        name: formData.name.trim(),
         description: formData.description || null,
         base_sku: formData.base_sku || null,
         sku: formData.sku,
@@ -417,7 +421,7 @@ const ProductFormPage: React.FC = () => {
                 />
                 {priceFromSheet && (
                   <p className="text-xs text-amber-700 mt-1">
-                    Este precio viene de la hoja de JD «Plantillas Villarreal Division Equipos» y se vuelve a poner cada vez que se publica. Cámbialo en la hoja.
+                    Se calcula solo: Subtotal del kit en la hoja de JD «Plantillas Villarreal Division Equipos» ÷ 0.70 (30% de margen). El «Precio De Venta» de la hoja no se usa. Se vuelve a poner cada vez que se publica; para cambiarlo, cambia el costo en la hoja.
                   </p>
                 )}
                 {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price}</p>}
