@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sameStoreRows, storeLines, storeRows } from '../storeDescription';
+import { normalizeStoreText, sameStoreRows, storeLines, storeRows } from '../storeDescription';
 
 describe('storeRows', () => {
   it('reads headings, spec rows, bullets and paragraphs like the store page', () => {
@@ -38,5 +38,72 @@ describe('sameStoreRows', () => {
   it('ignores spacing and blank lines', () => {
     expect(sameStoreRows('Material:  PET\n\n- Reutilizable ', 'Material: PET\n- Reutilizable')).toBe(true);
     expect(sameStoreRows('Material: PET', 'Material: PVC')).toBe(false);
+  });
+});
+
+// Mirrored from impag-quot tests/test_store_text.py CASES (the code that saves it).
+const CASES: [string, string][] = [
+  [
+    "## Descripción y especificaciones\n\n### ✅ Beneficios y Funciones\n✔ Resistente\n\n### 📏 Especificaciones Técnicas\n**Material:** PET",
+    "Descripción y especificaciones:\n\n✅ Beneficios y Funciones:\n✔ Resistente\n\n📏 Especificaciones Técnicas:\nMaterial: PET",
+  ],
+  [
+    "Beneficios y funciones\n✔ Uno\n📏 Especificaciones técnicas\nPeso: 3 kg\n🔎 Nota\nPuede variar.",
+    "Beneficios y funciones:\n✔ Uno\n📏 Especificaciones técnicas:\nPeso: 3 kg\n🔎 Nota:\nPuede variar.",
+  ],
+  [
+    "**Aplicaciones**\n* Riego\n• Jardín",
+    "Aplicaciones:\n- Riego\n- Jardín",
+  ],
+  [
+    "✅ Fácil de usar\n✅ Ligera\nPara el campo.",
+    "✅ Fácil de usar\n✅ Ligera\nPara el campo.",
+  ],
+  [
+    "✅ Fácil\n💧 Ahorra agua\nPara el campo.",
+    "✅ Fácil\n💧 Ahorra agua\nPara el campo.",
+  ],
+  [
+    "✅ Resiste el sol y la lluvia.\nOtra línea",
+    "✅ Resiste el sol y la lluvia.\nOtra línea",
+  ],
+  [
+    "Trampa para mosca\nMaterial: PET",
+    "Trampa para mosca\nMaterial: PET",
+  ],
+  [
+    "#1 en ventas\nMide 5 * 3 m\n-10 °C a 40 °C",
+    "#1 en ventas\nMide 5 * 3 m\n-10 °C a 40 °C",
+  ],
+  [
+    "Aplicaciones",
+    "Aplicaciones",
+  ],
+  [
+    "## Kit de 2 L\nIncluye tapa",
+    "Kit de 2 L\nIncluye tapa",
+  ],
+  [
+    "## Nota: revisa el voltaje\nUno",
+    "Nota: revisa el voltaje\nUno",
+  ],
+  [
+    "Uno\n---\n***\n##\nDos",
+    "Uno\nDos",
+  ],
+  [
+    "Especificaciones:\nMaterial:   PET\n\n\n\n- Uno ",
+    "Especificaciones:\nMaterial: PET\n\n- Uno",
+  ],
+  [
+    "",
+    "",
+  ],
+];
+
+describe('normalizeStoreText', () => {
+  it.each(CASES)('%j', (text, expected) => {
+    expect(normalizeStoreText(text)).toBe(expected);
+    expect(normalizeStoreText(expected)).toBe(expected);
   });
 });

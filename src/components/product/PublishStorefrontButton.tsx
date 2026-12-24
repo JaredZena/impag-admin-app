@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notification';
+import { refreshStoreFiles } from '@/hooks/useStoreFile';
 import { apiRequest, ApiError } from '@/utils/api';
+import { loadLeftOut, type LeftOut } from '@/utils/leftOut';
 
 interface PublishStatus {
   configured: boolean;
@@ -9,10 +12,16 @@ interface PublishStatus {
   conclusion?: 'success' | 'failure' | null;
   created_at?: string | null;
   html_url?: string | null;
+  // A finished run still has to reach the store (~1 min): 'live' = customers see
+  // it, 'unchanged' = it had nothing new. null = the server can't tell.
+  site?: 'live' | 'deploying' | 'unchanged' | null;
 }
 
 const POLL_INTERVAL_MS = 10_000; // 10s
-const POLL_TIMEOUT_MS = 5 * 60 * 1000; // 5 min
+// A store that has not updated by then won't without help.
+const DEPLOY_LIMIT_MS = 10 * 60 * 1000;
+// Longer than the limit, so the poll itself sees it pass and frees the button.
+const POLL_TIMEOUT_MS = DEPLOY_LIMIT_MS + 60 * 1000;
 // GitHub can take longer than one poll tick to register a dispatched run; a
 // "completed" run older than the dispatch (minus clock skew) is the PREVIOUS
 // run and must not stop the poll.
@@ -30,13 +39,25 @@ const formatRelativeTime = (iso: string): string => {
   return `hace ${diffDays} día${diffDays !== 1 ? 's' : ''}`;
 };
 
+type Phase = 'running' | 'deploying' | 'stuck' | 'done';
+
+const phaseOf = (status: PublishStatus): Phase => {
+  if (status.status !== 'completed') return 'running';
+  if (status.conclusion !== 'success' || status.site !== 'deploying') return 'done';
+  const age = status.created_at ? Date.now() - new Date(status.created_at).getTime() : 0;
+  return age > DEPLOY_LIMIT_MS ? 'stuck' : 'deploying';
+};
+
 const runLabel = (status: PublishStatus): string => {
-  if (status.status === 'completed') {
-    if (status.conclusion === 'success') return 'Exitosa';
-    if (status.conclusion === 'failure') return 'Falló';
-    return 'Completada';
-  }
-  return 'En curso';
+  const phase = phaseOf(status);
+  if (phase === 'running') return 'preparando los cambios';
+  if (phase === 'deploying') return 'cambios listos, la tienda se está actualizando (1 minuto más o menos)';
+  if (phase === 'stuck') return 'la tienda no se actualizó, avísale a Jared';
+  if (status.conclusion === 'failure') return 'falló; publica otra vez y, si se repite, avísale a Jared';
+  if (status.conclusion !== 'success') return 'se canceló; publica otra vez';
+  if (status.site === 'live') return 'ya está en la tienda';
+  if (status.site === 'unchanged') return 'no había nada nuevo que publicar';
+  return 'terminada; la tienda se actualiza en un minuto';
 };
 
 const PublishStorefrontButton: React.FC = () => {
@@ -49,6 +70,10 @@ const PublishStorefrontButton: React.FC = () => {
   const pollIntervalRef = useRef<number | null>(null);
   const pollDeadlineRef = useRef<number>(0);
   const dispatchTimeRef = useRef<number | null>(null);
+  const previousRunRef = useRef<string | null>(null);
+  const leftOutBeforeRef = useRef<Set<string> | null>(null);
+  const [leftOut, setLeftOut] = useState<(LeftOut & { isNew: boolean })[] | null>(null);
+  const mountedRef = useRef(true);
 
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current !== null) {
@@ -71,6 +96,21 @@ const PublishStorefrontButton: React.FC = () => {
     if (data) setPublishStatus(data);
     return data;
   }, [fetchStatusRaw]);
+
+  // The publish reached the store: the rows on screen read its new files, and
+  // the person sees what stayed out and why.
+  const showResult = useCallback(async () => {
+    refreshStoreFiles();
+    const now = await loadLeftOut();
+    const before = leftOutBeforeRef.current;
+    leftOutBeforeRef.current = null;
+    if (!mountedRef.current) return;
+    setLeftOut(
+      now
+        .map((item) => ({ ...item, isNew: before !== null && !before.has(item.key) }))
+        .sort((a, b) => Number(b.isNew) - Number(a.isNew)),
+    );
+  }, []);
 
   const startPolling = useCallback(() => {
     stopPolling();
@@ -95,36 +135,48 @@ const PublishStorefrontButton: React.FC = () => {
       const runIsFresh =
         dispatchedAt === null ||
         (!!data.created_at &&
+          data.html_url !== previousRunRef.current &&
           new Date(data.created_at).getTime() >= dispatchedAt - CLOCK_SKEW_MS);
       if (!runIsFresh) return; // previous run — keep optimistic state, keep polling
+      if (pollIntervalRef.current === null) return; // a slower answer already finished it
       setPublishStatus(data);
-      if (data.status === 'completed') {
+      const phase = phaseOf(data);
+      if (phase === 'done' || phase === 'stuck') {
         dispatchTimeRef.current = null;
         stopPolling();
+        if (phase === 'done' && data.conclusion === 'success') showResult();
       }
     }, POLL_INTERVAL_MS);
-  }, [fetchStatus, fetchStatusRaw, stopPolling]);
+  }, [fetchStatus, fetchStatusRaw, showResult, stopPolling]);
 
   // Fetch status on mount; resume polling if a run is already underway
   // (e.g. the user navigated away and back mid-publish).
   useEffect(() => {
+    mountedRef.current = true;
     fetchStatus().then(data => {
-      if (data?.configured && (data.status === 'queued' || data.status === 'in_progress')) {
-        startPolling();
-      }
+      if (!mountedRef.current || !data?.configured || !data.status) return;
+      const phase = phaseOf(data);
+      if (phase === 'running' || phase === 'deploying') startPolling();
     });
-    return () => stopPolling();
+    return () => {
+      mountedRef.current = false;
+      stopPolling();
+    };
   }, [fetchStatus, startPolling, stopPolling]);
 
   const handleDispatch = async () => {
     setDispatching(true);
+    setLeftOut(null);
     try {
+      previousRunRef.current = publishStatus?.html_url ?? null;
+      const before = await loadLeftOut();
+      leftOutBeforeRef.current = new Set(before.map((item) => item.key));
       await apiRequest('/storefront/publish', { method: 'POST' });
       setConfirming(false);
       addNotification({
         type: 'success',
         title: 'Publicación iniciada',
-        message: 'La tienda se actualizará en unos minutos',
+        message: 'Aquí te avisamos cuando ya esté en la tienda.',
       });
       // Optimistic: mark as queued while the workflow run registers
       setPublishStatus(prev => ({
@@ -133,6 +185,7 @@ const PublishStorefrontButton: React.FC = () => {
         conclusion: null,
         created_at: new Date().toISOString(),
         html_url: prev?.html_url ?? null,
+        site: null,
       }));
       dispatchTimeRef.current = Date.now();
       startPolling();
@@ -158,9 +211,8 @@ const PublishStorefrontButton: React.FC = () => {
   };
 
   const notConfigured = publishStatus?.configured === false || tokenMissing;
-  const runInProgress =
-    publishStatus?.configured === true &&
-    (publishStatus.status === 'queued' || publishStatus.status === 'in_progress');
+  const phase = publishStatus?.configured && publishStatus.status ? phaseOf(publishStatus) : null;
+  const runInProgress = phase === 'running' || phase === 'deploying';
 
   const helperText = tokenMissing
     ? 'Configuración pendiente (falta token de GitHub en el servidor)'
@@ -211,15 +263,15 @@ const PublishStorefrontButton: React.FC = () => {
               d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
             />
           </svg>
-          <span>{runInProgress ? 'Publicación en curso...' : 'Publicar en tienda'}</span>
+          <span>{phase === 'running' ? 'Publicando…' : phase === 'deploying' ? 'Actualizando la tienda…' : 'Publicar en tienda'}</span>
         </Button>
       )}
 
       {helperText && <p className="text-xs text-gray-500">{helperText}</p>}
 
       {!notConfigured && publishStatus?.configured && publishStatus.status && publishStatus.created_at && (
-        <p className="text-xs text-gray-500">
-          Última publicación: {formatRelativeTime(publishStatus.created_at)} — {runLabel(publishStatus)}
+        <p className="text-xs text-gray-500 max-w-sm sm:text-right" role="status">
+          Última publicación {formatRelativeTime(publishStatus.created_at)}: {runLabel(publishStatus)}
           {publishStatus.html_url && (
             <>
               {' · '}
@@ -234,6 +286,30 @@ const PublishStorefrontButton: React.FC = () => {
             </>
           )}
         </p>
+      )}
+
+      {leftOut && leftOut.length > 0 && (
+        <details
+          open={leftOut.some((item) => item.isNew)}
+          className="w-full max-w-sm rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"
+        >
+          <summary className="cursor-pointer font-medium">
+            {leftOut.length === 1
+              ? '1 producto no salió con su precio'
+              : `${leftOut.length} productos no salieron con su precio`}
+          </summary>
+          <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+            {leftOut.map((item) => (
+              <li key={item.key}>
+                <Link to={`/product-admin/${item.productId}`} className="font-medium underline">
+                  {item.title}
+                </Link>
+                {item.isNew && <span className="ml-1 rounded bg-amber-200 px-1">nuevo</span>}
+                <div>{item.why}</div>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

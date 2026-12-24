@@ -5,7 +5,7 @@ import { useNotifications } from '@/components/ui/notification';
 import { apiRequest } from '@/utils/api';
 import { STORE_BASE_URL, useStoreLinks } from '@/hooks/useStoreLinks';
 import { useStoreDescription } from '@/hooks/useStoreDescription';
-import { sameStoreRows, storeRows } from '@/utils/storeDescription';
+import { normalizeStoreText, sameStoreRows, storeRows } from '@/utils/storeDescription';
 import PublishStorefrontButton from './PublishStorefrontButton';
 
 interface StoreDescriptionSectionProps {
@@ -33,9 +33,13 @@ const StoreDescriptionSection: React.FC<StoreDescriptionSectionProps> = ({ produ
   if (!links || links.length === 0 || text === null || pageText === undefined) return null;
 
   const baseline = saved ?? pageText;
-  const dirty = text !== baseline;
+  const edited = text !== baseline;
+  // Saving also puts pasted headings in the page's format, so a text that still
+  // needs it can be saved as it is.
+  const fixed = normalizeStoreText(text);
+  const dirty = edited || !sameStoreRows(fixed, text);
   const pending = saved !== null && !sameStoreRows(saved, pageText);
-  const rows = storeRows(text);
+  const rows = storeRows(fixed);
 
   const save = async () => {
     try {
@@ -102,7 +106,7 @@ const StoreDescriptionSection: React.FC<StoreDescriptionSectionProps> = ({ produ
           />
           <ul className="text-xs text-gray-500 space-y-0.5">
             <li>
-              <code className="text-gray-700">Especificaciones:</code> solo, con dos puntos al final → título
+              <code className="text-gray-700">Especificaciones:</code> o <code className="text-gray-700">## Especificaciones</code> → título
             </li>
             <li>
               <code className="text-gray-700">Material: PET</code> → renglón de la tabla
@@ -110,6 +114,7 @@ const StoreDescriptionSection: React.FC<StoreDescriptionSectionProps> = ({ produ
             <li>
               <code className="text-gray-700">- Reutilizable</code> → viñeta
             </li>
+            <li>Puedes pegar texto de ChatGPT o Word; al guardar se acomoda como en «Así se verá».</li>
             <li>Cualquier otra línea → párrafo. Si dejas el cuadro vacío, la página se queda con lo que ya tiene.</li>
           </ul>
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -120,7 +125,7 @@ const StoreDescriptionSection: React.FC<StoreDescriptionSectionProps> = ({ produ
             >
               {saving ? 'Guardando...' : 'Guardar'}
             </Button>
-            {dirty && (
+            {edited && (
               <Button variant="outline" onClick={() => setText(baseline)} disabled={saving}>
                 Deshacer cambios
               </Button>

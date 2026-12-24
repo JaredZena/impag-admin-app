@@ -108,7 +108,10 @@ export const apiRequest = async (endpoint: string, options: RequestInit = {}) =>
   } catch {
     // fetch only throws when the request never reached the server
     const message = 'Sin conexión con el servidor. Revisa el internet e intenta de nuevo.';
-    reportClientError({ kind: 'network_error', message, method, endpoint, clientRequestId });
+    // A search cancelled because the person kept typing is not a failure.
+    if (!options.signal?.aborted) {
+      reportClientError({ kind: 'network_error', message, method, endpoint, clientRequestId });
+    }
     throw new ApiError(message, 0);
   }
 
