@@ -395,7 +395,7 @@ const ProductRow: React.FC<ProductRowProps> = ({
                 </div>
               )}
               {priceFromSheet && (
-                <div className="text-xs text-amber-700 mt-1 max-w-[11rem]">Costo de la hoja de JD ÷ 0.70 (30% de margen, no el % de la hoja)</div>
+                <div className="text-xs text-amber-700 mt-1 max-w-[11rem]">Costo de la hoja de JD ÷ 0.75 (25% de margen)</div>
               )}
             </div>
             {!priceFromSheet && (

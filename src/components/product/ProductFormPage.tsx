@@ -421,7 +421,7 @@ const ProductFormPage: React.FC = () => {
                 />
                 {priceFromSheet && (
                   <p className="text-xs text-amber-700 mt-1">
-                    Se calcula solo: Subtotal del kit en la hoja de JD «Plantillas Villarreal Division Equipos» ÷ 0.70 (30% de margen). El «Precio De Venta» de la hoja no se usa. Se vuelve a poner cada vez que se publica; para cambiarlo, cambia el costo en la hoja.
+                    Se calcula solo: Subtotal del kit en la hoja de JD «Plantillas Villarreal Division Equipos» ÷ 0.75 (25% de margen). Se vuelve a poner cada vez que se publica; para cambiarlo, cambia el costo en la hoja.
                   </p>
                 )}
                 {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price}</p>}
