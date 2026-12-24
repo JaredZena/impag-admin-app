@@ -54,6 +54,7 @@ const ApoyoEditorPage = lazy(() => import('./components/campo/ApoyoEditorPage'))
 const AgroPage = lazy(() => import('./components/campo/AgroPage'));
 const AgroDetailPage = lazy(() => import('./components/campo/AgroDetailPage'));
 const AIUsagePage = lazy(() => import('./components/campo/AIUsagePage'));
+const OnlinePricesPage = lazy(() => import('./components/prices/OnlinePricesPage'));
 const StoreVisibilityPage = lazy(() => import('./components/store/StoreVisibilityPage'));
 const GuiasPage = lazy(() => import('./components/guias/GuiasPage'));
 const VideosPage = lazy(() => import('./components/videos/VideosPage'));
@@ -127,6 +128,7 @@ const AppContent: React.FC = () => {
         <Suspense fallback={<div className="py-16 text-center text-sm text-gray-500">Cargando…</div>}>
         <Routes>
           <Route path="/product-admin" element={<ProductManagementPage />} />
+          <Route path="/precios-en-linea" element={<OnlinePricesPage />} />
           <Route path="/tienda" element={<StoreVisibilityPage />} />
           <Route path="/product-admin/new" element={<ProductFormPage />} />
           <Route path="/product-admin/edit/:productId" element={<ProductFormPage />} />

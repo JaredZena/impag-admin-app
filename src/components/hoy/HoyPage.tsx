@@ -7,6 +7,7 @@ import { buildHoyText, money, short, type HoyData } from '@/utils/hoyText';
 import SeguimientoDelDia from './SeguimientoDelDia';
 import HoyAcciones from './HoyAcciones';
 import ComoVamos from './ComoVamos';
+import PreciosPorRevisar from './PreciosPorRevisar';
 import LoadError from '@/components/ui/LoadError';
 
 const todayLocal = () => new Date().toLocaleDateString('en-CA');
@@ -136,6 +137,8 @@ export default function HoyPage() {
       </div>
 
       {day === todayLocal() && <ComoVamos />}
+
+      {day === todayLocal() && <PreciosPorRevisar />}
 
       <HoyAcciones data={data} isToday={day === todayLocal()} />
 

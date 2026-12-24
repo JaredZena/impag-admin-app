@@ -8,6 +8,7 @@ import AddSupplierModal from './AddSupplierModal';
 import ProductImagesSection, { ProductImage } from './ProductImagesSection';
 import StoreDescriptionSection from './StoreDescriptionSection';
 import StorePageCta from './StorePageCta';
+import OnlinePriceCard from '@/components/prices/OnlinePriceCard';
 import { apiRequest } from '@/utils/api';
 import { marginHelpText } from '@/utils/margin';
 import { formatReadableDate } from '@/utils/dateUtils';
@@ -772,6 +773,8 @@ const ProductDetailPage: React.FC = () => {
                 </div>
               </div>
             </Card>
+
+            <OnlinePriceCard productId={product.id} />
 
             {/* Specifications Card */}
             {product.specifications && Object.keys(product.specifications).length > 0 && (
