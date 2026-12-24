@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,7 +19,8 @@ import {
 } from '@/utils/onlineSale';
 import { confirmPrice, saveOnlineSale } from '@/utils/onlineSaleApi';
 import { reportClientError } from '@/utils/activity/recorder';
-import type { OnlineSale, OnlineSaleDelivery, OnlineSaleInput, OnlineSaleStockStatus } from '@/types/api';
+import ConfirmPriceDialog from './ConfirmPriceDialog';
+import type { ConfirmPriceInput, OnlineSale, OnlineSaleDelivery, OnlineSaleInput, OnlineSaleStockStatus } from '@/types/api';
 
 interface OnlineSaleControlProps {
   productId: string | number;
@@ -89,6 +90,8 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
   const [form, setForm] = useState<DialogForm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const closeConfirm = useCallback(() => setConfirmOpen(false), []);
 
   useEffect(() => {
     if (!dialogOpen) return;
@@ -142,11 +145,12 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
     }
   };
 
-  const handleConfirmPrice = async () => {
-    if (!hold || saving) return;
+  const handleConfirmPrice = async (input: ConfirmPriceInput) => {
+    if (saving) return;
     setSaving(true);
     try {
-      const response = await confirmPrice(productId, hold.price);
+      const response = await confirmPrice(productId, input);
+      setConfirmOpen(false);
       onSaved(response.online_sale ?? null);
       addNotification({ type: 'success', title: 'Precio confirmado', message: SAVED_HINT, duration: 8000 });
     } catch (err) {
@@ -233,11 +237,24 @@ const OnlineSaleControl: React.FC<OnlineSaleControlProps> = ({
         <button
           type="button"
           className="rounded bg-emerald-600 px-2 py-1 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-          onClick={handleConfirmPrice}
+          onClick={() => setConfirmOpen(true)}
           disabled={saving}
         >
-          Confirmar {formatCurrency(hold.price, 'MXN')}
+          Confirmar {formatCurrency(hold.price, 'MXN')}…
         </button>
+      )}
+      {confirmOpen && canConfirm && hold && onlineSale && (
+        <ConfirmPriceDialog
+          hold={hold}
+          onlineSale={onlineSale}
+          iva={iva}
+          currency={currency}
+          storeUrl={storeUrl}
+          storeTitle={storeTitle}
+          saving={saving}
+          onConfirm={handleConfirmPrice}
+          onClose={closeConfirm}
+        />
       )}
       {!desired && hold && (
         <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Aviso: {holdLabel(hold)}</span>

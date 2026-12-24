@@ -147,7 +147,7 @@ export const holdLabel = (hold: PriceHold, confirmedPrice?: number | null): stri
     case 'large_change':
       return samePrice(confirmedPrice, hold.price)
         ? 'precio confirmado; pulsa Publicar'
-        : `el precio cambió mucho: la página tenía ${money(hold.store_price)} y ahora dice ${money(hold.price)} (sin IVA). Revisa que sea por la misma unidad (pieza, caja, rollo) y confírmalo`;
+        : `el precio cambió mucho: la página tenía ${money(hold.store_price)} y ahora dice ${money(hold.price)} (sin IVA). Pulsa Confirmar y di si es por pieza, caja o rollo`;
     case 'placeholder':
       return `${money(hold.price)} es un precio provisional; pon el precio real y pulsa Publicar`;
     case 'by_hand':

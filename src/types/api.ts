@@ -37,6 +37,14 @@ export interface OnlineSaleInput {
   stock_status: OnlineSaleStockStatus;
 }
 
+// Body of PUT /products/{id}/confirm-price: the price and what it is the price of.
+export interface ConfirmPriceInput {
+  price: number;
+  unit_label: string;
+  min_qty: number;
+  max_qty: number;
+}
+
 export interface OnlineSale extends OnlineSaleInput {
   updated_by: string | null;
   updated_at: string;

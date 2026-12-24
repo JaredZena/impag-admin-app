@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --force",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vitest run && vite build",
     "build:clean": "node clean-build.js",
     "lint": "eslint .",
     "preview": "vite preview",

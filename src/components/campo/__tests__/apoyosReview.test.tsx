@@ -120,7 +120,7 @@ test('switching the status pill re-fetches with that status', async () => {
   await waitFor(() => expect(listApoyos).toHaveBeenCalled());
 
   vi.mocked(listApoyos).mockClear();
-  await user.click(screen.getByRole('button', { name: /Publicados \(5\)/ }));
+  await user.click(await screen.findByRole('button', { name: /Publicados \(5\)/ }));
   await waitFor(() =>
     expect(listApoyos).toHaveBeenCalledWith(expect.objectContaining({ status: 'published' })),
   );

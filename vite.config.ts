@@ -84,6 +84,8 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     globals: true,
+    // e2e/ belongs to Playwright (npm run test:e2e).
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
     environment: 'happy-dom',
     setupFiles: ['./src/test/setup.ts'],
     typecheck: {

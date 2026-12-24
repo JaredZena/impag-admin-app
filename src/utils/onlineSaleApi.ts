@@ -2,7 +2,7 @@
 // Goes through apiRequest so auth + 401 handling stay centralized.
 
 import { apiRequest, ApiError } from '@/utils/api';
-import type { OnlineSale, OnlineSaleInput } from '@/types/api';
+import type { ConfirmPriceInput, OnlineSale, OnlineSaleInput } from '@/types/api';
 
 export interface OnlineSaleResponse {
   id: number;
@@ -36,11 +36,15 @@ export const saveOnlineSale = async (
 };
 
 // Yes to a price the store held because it is over 5x away from the published one.
-export const confirmPrice = async (productId: string | number, price: number): Promise<OnlineSaleResponse> => {
+// The unit goes with it: a big jump is usually a box price on a per-piece page.
+export const confirmPrice = async (
+  productId: string | number,
+  input: ConfirmPriceInput,
+): Promise<OnlineSaleResponse> => {
   try {
     return await apiRequest(`/products/${productId}/confirm-price`, {
       method: 'PUT',
-      body: JSON.stringify({ price }),
+      body: JSON.stringify(input),
     });
   } catch (err) {
     throw friendlyError(err);
